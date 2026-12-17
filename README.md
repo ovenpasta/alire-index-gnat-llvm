@@ -44,7 +44,7 @@ In `hello_wasm.gpr`, add:
 
    package Linker is
       for Driver use "emcc";
-      for Switches ("Ada") use ("-fwasm-exceptions");
+      for Switches ("Ada") use ("-fwasm-exceptions", "-sEXIT_RUNTIME=1");
    end Linker;
 ```
 
@@ -55,6 +55,19 @@ node bin/hello_wasm.js
 
 `GNAT_LLVM_PREFIX` is set by the toolchain crate. emcc does the final link,
 so you get `.js` + `.wasm` (emcc options such as `-o x.html` work too).
+`-sEXIT_RUNTIME=1` makes the program end at the end of the main program, with
+its exit status, instead of leaving the runtime alive; leave it out for a
+browser page that keeps running after the main program. An unhandled exception
+prints the usual `raised ...` message and exits with status 1.
+
+For the standardized exnref exception encoding, use `rts-wasm-emcc-eh-exnref`,
+add `"-sWASM_LEGACY_EXCEPTIONS=0"` to the linker switches, and add to
+`alire.toml`
+
+```toml
+[environment]
+GNAT_WASM_EH.set = "exnref"
+```
 
 ## 2b. Browser apps with AdaWebPack (DOM, WebGL, ...)
 
@@ -210,8 +223,9 @@ node runs both encodings.
 Processes do not exist under WASI: `GNAT.OS_Lib` spawn / kill / wait calls
 link but fail at run time. An unhandled exception prints the usual
 `raised ...` message and exits with status 1. Under node, the non-blocking
-`Ada.Text_IO.Get_Immediate (Item, Available)` always reports no input
-(node's WASI does not report stdin readiness).
+`Ada.Text_IO.Get_Immediate (Item, Available)` on a terminal always reports no
+input (node's WASI does not report stdin readiness); from a pipe or a file it
+reads as usual.
 
 ## Runtimes in the toolchain
 
